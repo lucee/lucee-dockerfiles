@@ -88,10 +88,11 @@ COPY www/ /var/www/
 ONBUILD RUN rm -rf /var/www/*
 
 # Non-root user and read-only rootfs support (Lucee 6.2+ / Tomcat 11.x+ only)
+# uid/gid 65532 matches the "nonroot" user of distroless and Docker Hardened Images
 RUN MAJOR_VERSION=$(echo ${TOMCAT_VERSION} | awk -F. '{print $1}') && \
 	if [ "$MAJOR_VERSION" -ge 11 ]; then \
-		groupadd -r -g 999 lucee && \
-		useradd -r -u 999 -g lucee -s /bin/false -M lucee && \
+		groupadd -r -g 65532 lucee && \
+		useradd -r -u 65532 -g lucee -s /bin/false -M lucee && \
 		mkdir -p /opt/lucee/server-runtime && \
 		chown -R lucee:lucee \
 			/opt/lucee \

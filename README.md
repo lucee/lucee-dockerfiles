@@ -136,10 +136,10 @@ Lucee 6.2 and later images include opt-in support for running as a non-root user
 - `USER lucee` in your downstream Dockerfile
 - `--user lucee` (Docker CLI)
 - `user: "lucee"` (docker-compose)
-- `securityContext.runAsUser: 999` (Kubernetes)
+- `securityContext.runAsUser: 65532` (Kubernetes)
 - `"user": "lucee"` (AWS ECS task definition)
 
-The image creates a `lucee` user with uid 999.
+The image creates a `lucee` user and group with uid and gid 65532. These are the same ids used by the `nonroot` user in distroless and Docker Hardened Images, so persistent volumes can be shared with images built on those bases without changing file ownership.
 
 **To enable a read-only root filesystem**, set `LUCEE_RUNTIME_DIR=/opt/lucee/server-runtime` so the entrypoint can seed a writable copy of the Lucee server context at container start. Without this, Lucee will fail to perform any operation that needs to write to its server context. Then opt in using any one of:
 

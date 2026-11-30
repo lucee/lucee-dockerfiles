@@ -17,14 +17,14 @@
 # Three scenarios are run against the image:
 #   1. Baseline - `docker run` with no opt-in. Regression check that
 #      defaults still work; expects HTTP 200 from the test page.
-#   2. Non-root - adds `--user lucee`. Expects HTTP 200 and `id -u`
-#      inside the container to be non-zero.
+#   2. Non-root - adds `--user lucee`. Expects HTTP 200 and the container
+#      to be running as uid/gid 65532.
 #   3. Read-only rootfs - adds `--read-only` plus
 #      `-e LUCEE_RUNTIME_DIR=/opt/lucee/server-runtime`. Expects HTTP 200
 #      and the entrypoint's seed log line in `docker logs`.
 #
 # Exits 0 if all checks pass, non-zero otherwise. Cleans up its own
-# container on exit.
+# container and that container's anonymous volumes on exit.
 
 set -uo pipefail
 
@@ -43,11 +43,15 @@ case "$VARIANT" in
 esac
 
 CONTAINER_NAME="lucee-smoke-$$"
+# uid/gid of the `lucee` user created in the Dockerfile
+EXPECTED_UID=65532
+EXPECTED_GID=65532
 PASS=0
 FAIL=0
 
 cleanup() {
-    docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+    # -v also removes the anonymous volumes created for the image's VOLUME paths
+    docker rm -f -v "$CONTAINER_NAME" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -97,11 +101,12 @@ if wait_for_http "http://localhost:$HOST_PORT/"; then
     report_pass "non-root responds 200"
 
     uid_observed=$(docker exec "$CONTAINER_NAME" id -u 2>/dev/null || echo error)
+    gid_observed=$(docker exec "$CONTAINER_NAME" id -g 2>/dev/null || echo error)
     user_observed=$(docker exec "$CONTAINER_NAME" id -un 2>/dev/null || echo error)
-    if [[ "$uid_observed" != "0" && "$uid_observed" != "error" ]]; then
-        report_pass "container running as non-root (uid=$uid_observed user=$user_observed)"
+    if [[ "$uid_observed" == "$EXPECTED_UID" && "$gid_observed" == "$EXPECTED_GID" ]]; then
+        report_pass "container running as $user_observed (uid=$uid_observed gid=$gid_observed)"
     else
-        report_fail "container is still running as root (uid=$uid_observed)"
+        report_fail "expected uid=$EXPECTED_UID gid=$EXPECTED_GID, got uid=$uid_observed gid=$gid_observed (user=$user_observed)"
     fi
 else
     report_fail "non-root did not respond within 90s"
