@@ -152,6 +152,8 @@ The image declares writable runtime paths (`/usr/local/tomcat/{logs,temp,work}`,
 
 On dev or CI machines, anonymous volumes outlive the container that created them and can accumulate over time — run containers with `--rm` to clean up on exit, run `docker volume prune` periodically, or override the paths with named volumes in your compose file (and use `docker compose down -v` to remove them). For production deployments, named volumes or bind mounts are preferred over anonymous volumes for paths you want to persist across container restarts, such as log directories.
 
+**nginx images and privileged ports:** the `-nginx` images listen on ports 80 and 443 and do not set file capabilities on the nginx binary, so they also work with `--cap-drop ALL`. When running as the non-root user, Docker (20.10+) already allows binding these ports. On orchestrators that don't (for example Kubernetes), either set the sysctl `net.ipv4.ip_unprivileged_port_start=0` or add back `NET_BIND_SERVICE` (`cap_add: [NET_BIND_SERVICE]` in compose).
+
 Example with docker-compose:
 
 ```yaml
