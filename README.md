@@ -141,6 +141,8 @@ Lucee 6.2 and later images include opt-in support for running as a non-root user
 
 The image creates a `lucee` user and group with uid and gid 65532. These are the same ids used by the `nonroot` user in distroless and Docker Hardened Images, so persistent volumes can be shared with images built on those bases without changing file ownership.
 
+If a container has already run as root, the files root wrote to its volumes are not writable by `lucee`. When switching to the `lucee` user, remove the container and create a new one so it gets fresh anonymous volumes (for example `docker compose down`, then `docker compose up`). For named volumes and bind mounts, change the ownership once with `chown -R 65532:65532 <path>`.
+
 **To enable a read-only root filesystem**, set `LUCEE_RUNTIME_DIR=/opt/lucee/server-runtime` so the entrypoint can seed a writable copy of the Lucee server context at container start. Without this, Lucee will fail to perform any operation that needs to write to its server context. Then opt in using any one of:
 
 - `--read-only` (Docker CLI)
@@ -152,7 +154,14 @@ The image declares writable runtime paths (`/usr/local/tomcat/{logs,temp,work}`,
 
 On dev or CI machines, anonymous volumes outlive the container that created them and can accumulate over time — run containers with `--rm` to clean up on exit, run `docker volume prune` periodically, or override the paths with named volumes in your compose file (and use `docker compose down -v` to remove them). For production deployments, named volumes or bind mounts are preferred over anonymous volumes for paths you want to persist across container restarts, such as log directories.
 
-**nginx images and privileged ports:** the `-nginx` images listen on ports 80 and 443 and do not set file capabilities on the nginx binary, so they also work with `--cap-drop ALL`. When running as the non-root user, Docker (20.10+) already allows binding these ports. On orchestrators that don't (for example Kubernetes), either set the sysctl `net.ipv4.ip_unprivileged_port_start=0` or add back `NET_BIND_SERVICE` (`cap_add: [NET_BIND_SERVICE]` in compose).
+**nginx images as the non-root user:** nginx in the `-nginx` images listens on port 80. Docker (20.10+) lets the `lucee` user bind it. Some platforms do not let non-root processes bind ports below 1024; this is reported for AWS ECS Fargate. There, either:
+
+- listen on a higher port such as 8080 in your own `default.conf`, and point your port mapping or target group at it, or
+- give nginx the capability in your own image with `setcap 'cap_net_bind_service=+ep' /usr/sbin/nginx` (needs the `libcap2-bin` package). With this, do not drop the `NET_BIND_SERVICE` capability, or nginx will not start.
+
+On Kubernetes you can instead set the sysctl `net.ipv4.ip_unprivileged_port_start=0`.
+
+When dropping all capabilities (`--cap-drop ALL`), run as the `lucee` user: root without capabilities cannot write to the Lucee directories, which belong to `lucee` in these images.
 
 Example with docker-compose:
 
