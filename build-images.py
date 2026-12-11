@@ -52,9 +52,12 @@ CDN_RETIRED = datetime.datetime(2027, 3, 1, tzinfo=datetime.timezone.utc)
 def jar_classifier(variant):
 	return {"-light": "light", "-zero": "zero"}.get(variant, "")
 
+# Some hosts (CDNs, Maven mirrors) refuse the default "Python-urllib" User-Agent with a 403, so identify the build explicitly.
+USER_AGENT = "lucee-dockerfiles-build"
+
 def http_ok(url, method="HEAD"):
 	try:
-		with urllib.request.urlopen(urllib.request.Request(url, method=method), timeout=60) as response:
+		with urllib.request.urlopen(urllib.request.Request(url, method=method, headers={"User-Agent": USER_AGENT}), timeout=60) as response:
 			return response.read() if method == "GET" else response.status == 200
 	except urllib.error.HTTPError as error:
 		if error.code == 404:
