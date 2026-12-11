@@ -1,6 +1,6 @@
 services:
   lucee:
-    image: lucee/lucee:6.0.1.83-nginx
+    image: lucee/lucee:7.1.2.195-nginx
     environment:
       - VIRTUAL_HOST=lucee-dockerfiles.*
     volumes:
