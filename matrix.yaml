@@ -84,7 +84,7 @@ tags:
 
   '7.1': &7_1
     TOMCAT_VERSION: '11.0'
-    TOMCAT_JAVA_VERSION: 'jre25-temurin-noble'
+    TOMCAT_JAVA_VERSION: 'jre21-temurin-noble'
     TOMCAT_BASE_IMAGE: ''
     LUCEE_MINOR: '7.1'
     LUCEE_SERVER: ''
@@ -92,7 +92,7 @@ tags:
 
   '8.0': &8_0
     TOMCAT_VERSION: '11.0'
-    TOMCAT_JAVA_VERSION: 'jre25-temurin-noble'
+    TOMCAT_JAVA_VERSION: 'jre21-temurin-noble'
     TOMCAT_BASE_IMAGE: ''
     LUCEE_MINOR: '8.0'
     LUCEE_SERVER: ''
