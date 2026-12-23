@@ -49,6 +49,10 @@ SNAP_REPO = "https://central.sonatype.com/repository/maven-snapshots/org/lucee/l
 RELEASE_REPO = "https://repo1.maven.org/maven2/org/lucee/lucee"
 CDN_RETIRED = datetime.datetime(2027, 3, 1, tzinfo=datetime.timezone.utc)
 
+# LDEV-7219 from Lucee 9 on there is only one jar (no light and zero jar), it bundles no extensions
+def has_single_jar(ver):
+	return int(ver.split(".")[0]) >= 9
+
 def jar_classifier(variant):
 	return {"-light": "light", "-zero": "zero"}.get(variant, "")
 
@@ -118,6 +122,8 @@ def cdn_jar_url(ver, variant):
 
 @functools.lru_cache(maxsize=None)
 def get_jar_url(ver, variant):
+	if has_single_jar(ver):
+		variant = ''
 	classifier = jar_classifier(variant)
 	wait_minutes = int(os.getenv('LUCEE_JAR_WAIT_MINUTES', '90'))
 	deadline = time.time() + wait_minutes * 60
@@ -168,6 +174,9 @@ def discover_images():
 	for LUCEE_MINOR in LUCEE_MINORS:
 		for LUCEE_SERVER in LUCEE_SERVERS:
 			for LUCEE_VARIANT in LUCEE_VARIANTS:
+				# LDEV-7219 there is no zero image from Lucee 9 on
+				if LUCEE_VARIANT == '-zero' and has_single_jar(LUCEE_MINOR):
+					continue
 				yield Config(
 					LUCEE_MINOR=LUCEE_MINOR,
 					LUCEE_SERVER=LUCEE_SERVER,
@@ -204,6 +213,9 @@ def find_tags_for_image(config, default_tomcat, tags):
 def config_to_build_args(config, namespace, image_name, arch_suffix=''):
 	if config.LUCEE_SERVER == '':
 		build_args = {**attr.asdict(config), 'LUCEE_VERSION': os.getenv('LUCEE_VERSION'), 'LUCEE_MINOR': config.LUCEE_MINOR, 'LUCEE_JAR_URL': get_jar_url(os.getenv('LUCEE_VERSION'), config.LUCEE_VARIANT)}
+		# LDEV-7219 the full image bundles the extensions when it is built, the light image has none
+		if config.LUCEE_VARIANT == '' and has_single_jar(config.LUCEE_MINOR):
+			build_args['LUCEE_BUNDLE_EXTENSIONS'] = 'true'
 	elif config.LUCEE_SERVER == '-nginx':
 		build_args = {'LUCEE_IMAGE': f"{namespace}/{image_name}:{os.getenv('LUCEE_VERSION')}{config.LUCEE_VARIANT}-{tomcat(config)}{rebuild_tag()}{arch_suffix}"}
 	else:

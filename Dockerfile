@@ -12,6 +12,8 @@ ARG LUCEE_MINOR
 ARG LUCEE_SERVER
 ARG LUCEE_VARIANT
 ARG LUCEE_JAR_URL
+ARG LUCEE_BUNDLE_EXTENSIONS
+ARG LUCEE_BUNDLE_SCRIPT_URL=https://raw.githubusercontent.com/lucee/Lucee/9.0/.github/scripts/bundle-extensions.sh
 
 RUN echo ver: $LUCEE_VERSION minor: $LUCEE_MINOR server: $LUCEE_SERVER variant: $LUCEE_VARIANT jar: $LUCEE_JAR_URL
 
@@ -107,9 +109,21 @@ RUN MAJOR_VERSION=$(echo ${TOMCAT_VERSION} | awk -F. '{print $1}') && \
 VOLUME ["/usr/local/tomcat/logs", "/usr/local/tomcat/temp", "/usr/local/tomcat/work", "/opt/lucee/server-runtime", "/tmp"]
 
 # Lucee first time startup; explodes lucee and installs bundles/extensions
+# LDEV-7219 Lucee 9 bundles no extensions in the jar: the extensions of the jar manifest (header Minimal-Extension) are put
+# into the server folder and its .CFConfig.json before the startup, which installs them. One RUN, so the chown of
+# prewarm.sh does not copy those files into a second layer
 COPY supporting/prewarm.sh /usr/local/tomcat/bin/
 RUN chmod +x /usr/local/tomcat/bin/prewarm.sh
-RUN /usr/local/tomcat/bin/prewarm.sh ${LUCEE_MINOR}
+RUN if [ "$LUCEE_BUNDLE_EXTENSIONS" = "true" ]; then \
+		apt-get update && \
+		apt-get install -y --no-install-recommends curl jq && \
+		wget -nv -O /tmp/bundle-extensions.sh "$LUCEE_BUNDLE_SCRIPT_URL" && \
+		bash /tmp/bundle-extensions.sh /usr/local/tomcat/lucee/lucee.jar /opt/lucee/server/lucee-server && \
+		rm /tmp/bundle-extensions.sh && \
+		apt-get purge -y --auto-remove curl jq && \
+		rm -rf /var/lib/apt/lists/*; \
+	fi && \
+	/usr/local/tomcat/bin/prewarm.sh ${LUCEE_MINOR}
 
 # Entrypoint handles LUCEE_RUNTIME_DIR seeding for read-only rootfs support
 COPY supporting/docker-entrypoint.sh /usr/local/tomcat/bin/
